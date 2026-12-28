@@ -1,0 +1,10 @@
+{
+  "kind": "protocol_test",
+  "not_model_evidence": true,
+  "case": "NoBinding",
+  "expected_error": "NoBinding",
+  "accepted_bindings": [],
+  "plant_substep": 0,
+  "stamp_line_emitted": false,
+  "note": "A step before the first accepted chunk emits no stamp line."
+}

@@ -1,0 +1,13 @@
+{
+  "kind": "protocol_test",
+  "not_model_evidence": true,
+  "case": "RepeatedT0",
+  "expected_error": "RepeatedT0",
+  "previous_t0_num_ns": 100000000,
+  "previous_t0_den": 3,
+  "previous_chunk_index": 1,
+  "t0_num_ns": 100000000,
+  "t0_den": 3,
+  "chunk_index": 2,
+  "note": "Equal t0 is RepeatedT0, not Late. chunk_index is higher, and the t0 is unchanged."
+}

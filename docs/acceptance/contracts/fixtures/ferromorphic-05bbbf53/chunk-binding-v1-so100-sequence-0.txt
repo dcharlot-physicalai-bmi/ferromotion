@@ -1,0 +1,10 @@
+ferromorphic-chunk-binding 1
+envelope_sha256 4463c0471d8d4bb0451d3170e9a9dcd337662679225639345427f450b380b6ba
+epoch 1
+chunk_index 0
+t0_num_ns 0
+t0_den 1
+period_num_ns 100000000
+period_den 3
+n_action_steps 1
+chunk_sha256 7700ea35fbdc35587a111acb1dd605826fb21088da84ec17613af8598799c1c7

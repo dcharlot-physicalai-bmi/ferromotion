@@ -6,11 +6,11 @@
 //! substep. `predict_action_chunk` is not called here.
 
 use crate::episode_v2::{
-    verify_chunk_binding, BindingState, ChunkBinding, ChunkFacts, EpisodeEnvelopeV2, EpisodeError,
-    NsRational,
+    BindingState, ChunkBinding, ChunkFacts, EpisodeEnvelopeV2, EpisodeError, NsRational,
+    verify_chunk_binding,
 };
 use crate::smolvla_receiver::sha256;
-use crate::smolvla_v3::{decode_action_chunk_v3, ActionChunkV3, V3Error};
+use crate::smolvla_v3::{ActionChunkV3, V3Error, decode_action_chunk_v3};
 
 /// Why the binding receiver refused a chunk, a binding, or a substep.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,9 +26,12 @@ pub enum ReceiverError {
     Binding(EpisodeError),
     Late,
     Stale,
+    RepeatedT0,
     NoBinding,
-    NonceMismatch,
     Overflow,
+    ActionIndex,
+    SubstepIndex,
+    StampLine,
 }
 
 /// One stamped substep. `target` is the row applied, or the held row.
@@ -119,22 +122,28 @@ impl BindingReceiver {
             self.last_refusal = Some(Hold::Late);
             return Err(ReceiverError::Late);
         }
-        let end = add_periods(binding.t0(), binding.n_action_steps(), self.envelope.period())?;
+        let end = add_periods(
+            binding.t0(),
+            binding.n_action_steps(),
+            self.envelope.period(),
+        )?;
         if !plant_lt_end(plant, end)? {
             self.last_refusal = Some(Hold::Stale);
             return Err(ReceiverError::Stale);
         }
         let facts = ChunkFacts {
-            t0: NsRational::try_new(chunk.t0_num_ns, chunk.t0_den).map_err(|_| ReceiverError::ChunkBadT0)?,
+            t0: NsRational::try_new(chunk.t0_num_ns, chunk.t0_den)
+                .map_err(|_| ReceiverError::ChunkBadT0)?,
             period: NsRational::try_new(chunk.period_num_ns, chunk.period_den)
                 .map_err(|_| ReceiverError::ChunkBadPeriod)?,
             n_action_steps: chunk.n_action_steps,
         };
         let state = verify_chunk_binding(&self.envelope, binding, &facts, self.previous.as_ref())
             .map_err(|err| match err {
-                EpisodeError::Late => ReceiverError::Late,
-                other => ReceiverError::Binding(other),
-            })?;
+            EpisodeError::Late => ReceiverError::Late,
+            EpisodeError::RepeatedT0 => ReceiverError::RepeatedT0,
+            other => ReceiverError::Binding(other),
+        })?;
         let start = if rational_lt(binding.t0(), plant)? && plant_lt_end(plant, end)? {
             action_index(plant, binding.t0(), self.envelope.period())?
         } else {
@@ -156,13 +165,19 @@ impl BindingReceiver {
     }
 
     /// Stamp one substep at plant time `plant`. `nonce` must be this episode's nonce.
-    pub fn substep(&mut self, plant: NsRational, nonce: [u8; 32]) -> Result<Substep, ReceiverError> {
+    pub fn substep(
+        &mut self,
+        plant: NsRational,
+        nonce: [u8; 32],
+    ) -> Result<Substep, ReceiverError> {
         if nonce != self.envelope.episode_nonce() {
-            return Err(ReceiverError::NonceMismatch);
+            // A hold never crosses episode_nonce. The new nonce has no accepted binding.
+            return Err(ReceiverError::NoBinding);
         }
         let period = self.envelope.period();
         let dt = self.envelope.dt();
-        let steps = crate::episode_v2::steps_per_action(period, dt).map_err(|_| ReceiverError::Overflow)?;
+        let steps =
+            crate::episode_v2::steps_per_action(period, dt).map_err(|_| ReceiverError::Overflow)?;
         if steps == 0 || steps > u64::from(u32::MAX) {
             return Err(ReceiverError::Overflow);
         }
@@ -214,11 +229,7 @@ impl BindingReceiver {
             hold,
         );
         self.stamp.extend_from_slice(line.as_bytes());
-        Ok(Substep {
-            line,
-            target,
-            hold,
-        })
+        Ok(Substep { line, target, hold })
     }
 }
 
@@ -241,7 +252,8 @@ fn authenticate(
     if digest != binding.chunk_sha256() {
         return Err(ReceiverError::ChunkHashMismatch);
     }
-    let t0 = NsRational::try_new(chunk.t0_num_ns, chunk.t0_den).map_err(|_| ReceiverError::ChunkBadT0)?;
+    let t0 = NsRational::try_new(chunk.t0_num_ns, chunk.t0_den)
+        .map_err(|_| ReceiverError::ChunkBadT0)?;
     let period = NsRational::try_new(chunk.period_num_ns, chunk.period_den)
         .map_err(|_| ReceiverError::ChunkBadPeriod)?;
     if period != binding.period() || period != envelope.period() {
@@ -271,11 +283,7 @@ fn map_decode(err: V3Error) -> ReceiverError {
 
 fn rows_of(chunk: &ActionChunkV3) -> Vec<Vec<f32>> {
     let dim = chunk.action_dim as usize;
-    chunk
-        .values
-        .chunks(dim)
-        .map(|row| row.to_vec())
-        .collect()
+    chunk.values.chunks(dim).map(|row| row.to_vec()).collect()
 }
 
 fn stamp_line(
@@ -287,9 +295,37 @@ fn stamp_line(
 ) -> String {
     let hex: String = binding_sha256.iter().map(|b| format!("{b:02x}")).collect();
     format!(
-        "binding_sha256 {hex} chunk_index {chunk_index} action_index {action_index} substep_index {substep_index} hold {}\n",
+        "stamp {hex} {chunk_index} {action_index} {substep_index} {}\n",
         hold.token()
     )
+}
+
+/// Check one canonical stamp line against `n_action_steps` and `S`.
+pub fn check_stamp_line(line: &str, n_action_steps: u32, steps: u32) -> Result<(), ReceiverError> {
+    let line = line.strip_suffix('\n').unwrap_or(line);
+    let parts: Vec<&str> = line.split(' ').collect();
+    if parts.len() != 6 || parts[0] != "stamp" {
+        return Err(ReceiverError::StampLine);
+    }
+    if parts[1].len() != 64
+        || !parts[1]
+            .bytes()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+    {
+        return Err(ReceiverError::StampLine);
+    }
+    let action: u32 = parts[3].parse().map_err(|_| ReceiverError::StampLine)?;
+    let sub: u32 = parts[4].parse().map_err(|_| ReceiverError::StampLine)?;
+    if action >= n_action_steps {
+        return Err(ReceiverError::ActionIndex);
+    }
+    if sub >= steps {
+        return Err(ReceiverError::SubstepIndex);
+    }
+    if !matches!(parts[5], "none" | "exhausted" | "late" | "stale") {
+        return Err(ReceiverError::StampLine);
+    }
+    Ok(())
 }
 
 fn grid_k(origin_ns: u64, period: NsRational, t0: NsRational) -> Result<u64, ReceiverError> {
@@ -345,7 +381,11 @@ fn plant_lt_end(plant: NsRational, end: Wide) -> Result<bool, ReceiverError> {
     wide_lt(wide(plant), end)
 }
 
-fn action_index(plant: NsRational, t0: NsRational, period: NsRational) -> Result<u32, ReceiverError> {
+fn action_index(
+    plant: NsRational,
+    t0: NsRational,
+    period: NsRational,
+) -> Result<u32, ReceiverError> {
     let delta = sub(wide(plant), wide(t0))?;
     let index = floor_div(delta, wide(period))?;
     u32::try_from(index).map_err(|_| ReceiverError::Overflow)

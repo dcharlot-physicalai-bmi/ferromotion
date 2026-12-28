@@ -1,8 +1,8 @@
 //! Binding receiver over the v3 two-chunk sequence and the refusal classes.
 
 use ferromotion_core::{
-    decode_action_chunk_v3, digest_sha256, BindingReceiver, ChunkBinding, EpisodeEnvelopeV2, Hold,
-    NsRational, ReceiverError,
+    BindingReceiver, ChunkBinding, EpisodeEnvelopeV2, Hold, NsRational, ReceiverError,
+    decode_action_chunk_v3, digest_sha256,
 };
 
 fn fixture(name: &str) -> String {
@@ -44,7 +44,13 @@ fn envelope() -> EpisodeEnvelopeV2 {
     EpisodeEnvelopeV2::try_new(1, rat(5_000_000, 3), rat(100_000_000, 3), 0, nonce).unwrap()
 }
 
-fn binding(env: &EpisodeEnvelopeV2, index: u64, t0: NsRational, n: u32, bytes: &[u8]) -> ChunkBinding {
+fn binding(
+    env: &EpisodeEnvelopeV2,
+    index: u64,
+    t0: NsRational,
+    n: u32,
+    bytes: &[u8],
+) -> ChunkBinding {
     let (_, digest) = decode_action_chunk_v3(bytes).unwrap();
     ChunkBinding::for_envelope(env, index, t0, n, digest)
 }
@@ -84,26 +90,24 @@ fn two_chunk_sequence_stamps_every_substep_and_pins_the_stream() {
     assert_eq!(rx.accept(&b0, &bodies[0], rat(0, 1)).unwrap(), 0);
     let mut lines = String::new();
     for s in 0..20 {
-        let step = rx.substep(plant_at(s), rx.envelope().episode_nonce()).unwrap();
+        let step = rx
+            .substep(plant_at(s), rx.envelope().episode_nonce())
+            .unwrap();
         assert_eq!(step.hold, Hold::None);
         assert!(step.line.ends_with('\n'));
-        assert!(step.line.contains(" hold none\n"));
-        assert!(step.line.contains(&format!(" substep_index {s} ")));
-        assert!(step.line.contains(" action_index 0 "));
+        assert!(step.line.starts_with("stamp "));
+        assert!(step.line.ends_with(" none\n"));
+        assert!(step.line.contains(&format!(" 0 {s} none\n")));
         lines.push_str(&step.line);
     }
     let b1 = binding(rx.envelope(), 1, rat(100_000_000, 3), 1, &bodies[1]);
-    assert_eq!(
-        rx.accept(&b1, &bodies[1], rat(100_000_000, 3)).unwrap(),
-        0
-    );
+    assert_eq!(rx.accept(&b1, &bodies[1], rat(100_000_000, 3)).unwrap(), 0);
     for s in 0..20 {
         let step = rx
             .substep(plant_at(20 + s), rx.envelope().episode_nonce())
             .unwrap();
         assert_eq!(step.hold, Hold::None);
-        assert!(step.line.contains(" chunk_index 1 "));
-        assert!(step.line.contains(&format!(" substep_index {s} ")));
+        assert!(step.line.contains(&format!(" 1 0 {s} none\n")));
         lines.push_str(&step.line);
     }
     assert_eq!(rx.stamp_bytes(), lines.as_bytes());
@@ -129,7 +133,7 @@ fn partly_elapsed_chunk_starts_at_the_covering_action() {
     assert_eq!(rx.accept(&bind, &body, plant).unwrap(), 3);
     let step = rx.substep(plant, rx.envelope().episode_nonce()).unwrap();
     assert_eq!(step.hold, Hold::None);
-    assert!(step.line.contains(" action_index 3 "));
+    assert!(step.line.contains(" 0 3 "));
     assert_eq!(step.target, chunk.values[18..24]);
 }
 
@@ -145,13 +149,14 @@ fn hold_transitions_and_nonce_boundary() {
     );
     let b0 = binding(rx.envelope(), 0, rat(0, 1), 1, &bodies[0]);
     rx.accept(&b0, &bodies[0], rat(0, 1)).unwrap();
-    rx.substep(rat(0, 1), rx.envelope().episode_nonce()).unwrap();
+    rx.substep(rat(0, 1), rx.envelope().episode_nonce())
+        .unwrap();
 
     // After the chunk ends, with no new binding, the hold is exhausted.
     let after = rat(100_000_000, 3);
     let held = rx.substep(after, rx.envelope().episode_nonce()).unwrap();
     assert_eq!(held.hold, Hold::Exhausted);
-    assert!(held.line.contains(" hold exhausted\n"));
+    assert!(held.line.ends_with(" exhausted\n"));
 
     // A late presentation is refused, and the next uncovered substep is late.
     let mut rx = BindingReceiver::new(envelope());
@@ -182,7 +187,8 @@ fn hold_transitions_and_nonce_boundary() {
         Err(ReceiverError::NoBinding)
     );
     rx.accept(&b0, &bodies[0], rat(0, 1)).unwrap();
-    rx.substep(rat(0, 1), rx.envelope().episode_nonce()).unwrap();
+    rx.substep(rat(0, 1), rx.envelope().episode_nonce())
+        .unwrap();
     let b1 = binding(rx.envelope(), 1, rat(100_000_000, 3), 1, &bodies[1]);
     assert_eq!(
         rx.accept(&b1, &bodies[1], rat(200_000_000, 3)),
@@ -195,10 +201,7 @@ fn hold_transitions_and_nonce_boundary() {
 
     let mut other = [0u8; 32];
     other[0] = 9;
-    assert_eq!(
-        rx.substep(rat(0, 1), other),
-        Err(ReceiverError::NonceMismatch)
-    );
+    assert_eq!(rx.substep(rat(0, 1), other), Err(ReceiverError::NoBinding));
 }
 
 #[test]

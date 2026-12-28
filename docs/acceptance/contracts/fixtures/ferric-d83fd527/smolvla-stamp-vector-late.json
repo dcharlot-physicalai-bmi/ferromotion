@@ -1,0 +1,11 @@
+{
+  "kind": "protocol_test",
+  "not_model_evidence": true,
+  "case": "Late",
+  "expected_error": "Late",
+  "previous_t0_num_ns": 100000000,
+  "previous_t0_den": 3,
+  "t0_num_ns": 0,
+  "t0_den": 1,
+  "note": "t0 0/1 is strictly less than the previous accepted t0 100000000/3. Lateness is ordering against the previous accepted binding, not against plant time."
+}

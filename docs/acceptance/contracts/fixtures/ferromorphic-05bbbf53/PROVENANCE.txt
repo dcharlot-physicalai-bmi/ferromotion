@@ -1,0 +1,17 @@
+Copied from github.com/dcharlot-physicalai-bmi/ferromorphic
+branch cursor/scientific-verification-ci-5e0f
+commit 05bbbf539b861ed8945566b1a33caaff18bb21d6
+
+tools/fixtures/chunk-binding-v1-so100-protocol.txt
+sha256 7aba574ef589c2d641371fae8b1cd2d7113dd8f62fe1cfb0e1becbfec63ccc47
+
+tools/fixtures/chunk-binding-v1-so100-real-noise.txt
+sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8
+
+tools/fixtures/chunk-binding-v1-so100-sequence-0.txt
+sha256 65d994c8b343126fe6300b65f3ab68ea495692a0d8839ea5c676cdfd07c55c14
+
+tools/fixtures/chunk-binding-v1-so100-sequence-1.txt
+sha256 bc3111ceff02e1c1af1a9522223ff8384740c3744d3b9305b7f623212306a376
+
+The 30812e26 fixtures are a separate copy and are not changed.

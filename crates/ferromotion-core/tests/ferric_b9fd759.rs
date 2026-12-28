@@ -99,7 +99,7 @@ fn ferric_b9fd759_v3_fixtures_match_recomputed_sha256_and_bind() {
     );
     assert_eq!(
         FERRIC_V3_CONTRACT_SHA256,
-        "22781a65693e08f184e4b9fbf870616ffcc8942ff4debf53264bcd7a2461f970"
+        "9d8fe29d591336db92713585f40ab082fd07534c74c4fb962ee40d945ab1d5a0"
     );
     assert_eq!(
         FERRIC_V3_CODEC_REVISION,

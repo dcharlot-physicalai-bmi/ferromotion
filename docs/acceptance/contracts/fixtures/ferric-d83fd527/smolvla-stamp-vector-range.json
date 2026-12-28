@@ -1,0 +1,18 @@
+{
+  "kind": "protocol_test",
+  "not_model_evidence": true,
+  "case": "out_of_range",
+  "n_action_steps": 1,
+  "S": 20,
+  "cases": [
+    {
+      "line": "stamp 65d994c8b343126fe6300b65f3ab68ea495692a0d8839ea5c676cdfd07c55c14 0 1 0 none",
+      "expected_error": "ActionIndex"
+    },
+    {
+      "line": "stamp 65d994c8b343126fe6300b65f3ab68ea495692a0d8839ea5c676cdfd07c55c14 0 0 20 none",
+      "expected_error": "SubstepIndex"
+    }
+  ],
+  "note": "action_index 1 is outside 0..1. substep_index 20 is outside 0..20."
+}

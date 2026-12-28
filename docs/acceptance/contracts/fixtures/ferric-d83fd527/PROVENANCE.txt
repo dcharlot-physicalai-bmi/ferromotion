@@ -1,0 +1,32 @@
+Copied from github.com/dcharlot-physicalai-bmi/ferric
+
+Contract docs/acceptance/contracts/smolvla-ferromotion-v3.md
+sha256 9d8fe29d591336db92713585f40ab082fd07534c74c4fb962ee40d945ab1d5a0
+size 25460 bytes
+git blob 49830f24f60e013c4bbd46123d10e6bfbb8bb4d4
+
+Same contract bytes at:
+branch cursor/toolchain-1.100
+commit d83fd527c7b339745c3cfb154897ac0c8fdbb711
+branch cursor/fleet-energy-harness-65da
+commit 22ed3029dfe54e4218817ff1d6866bb8865a1c48
+
+Stamp fixtures from d83fd527, and the same bytes on 22ed3029 for the files checked:
+smolvla-stamp-lines-v1.json
+smolvla-stamp-vector-exhausted.json
+smolvla-stamp-vector-late-before-stale.json
+smolvla-stamp-vector-late.json
+smolvla-stamp-vector-nobinding.json
+smolvla-stamp-vector-nonce.json
+smolvla-stamp-vector-partial.json
+smolvla-stamp-vector-range.json
+smolvla-stamp-vector-repeated-t0.json
+smolvla-stamp-vector-stale.json
+
+Superseded contract pins stay:
+fixtures/ferric-c567c4b8 sha256 22781a65693e08f184e4b9fbf870616ffcc8942ff4debf53264bcd7a2461f970
+fixtures/ferric-9b0a2ffa sha256 bc5f67f054b1a84226d0438f959750697fea7a9c9eeca417b134b39a3e5c19fd
+
+Version-2 pins stay:
+3ee11c015e3478c7c4aa0409499346f79ab1c8ce
+c05228929efc3bcb4210b475dd959370fa69893a

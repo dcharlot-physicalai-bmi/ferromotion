@@ -1,0 +1,17 @@
+{
+  "kind": "protocol_test",
+  "not_model_evidence": true,
+  "case": "late_before_stale",
+  "expected_error": "Late",
+  "also_stale": true,
+  "previous_t0_num_ns": 100000000,
+  "previous_t0_den": 3,
+  "t0_num_ns": 0,
+  "t0_den": 1,
+  "n_action_steps": 1,
+  "period_num_ns": 100000000,
+  "period_den": 3,
+  "plant_num_ns": 100000000,
+  "plant_den": 3,
+  "note": "Both apply: t0 is strictly less than the previous accepted t0, and t0+n*period equals plant time. Late is checked before Stale, so the refusal is Late."
+}

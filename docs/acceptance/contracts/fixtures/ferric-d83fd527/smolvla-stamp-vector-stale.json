@@ -1,0 +1,25 @@
+{
+  "kind": "protocol_test",
+  "not_model_evidence": true,
+  "case": "Stale",
+  "expected_error": "Stale",
+  "accepted": {
+    "chunk_index": 0,
+    "t0_num_ns": 0,
+    "t0_den": 1,
+    "n_action_steps": 1
+  },
+  "presented": {
+    "t0_num_ns": 0,
+    "t0_den": 1,
+    "n_action_steps": 1,
+    "period_num_ns": 100000000,
+    "period_den": 3
+  },
+  "plant_num_ns": 100000000,
+  "plant_den": 3,
+  "note": "Exact equality: t0 + n*period == plant time. t0 0/1, n 1, period 100000000/3, plant time 100000000/3. The comparison is <=, so this is Stale.",
+  "stamp_line": "stamp 65d994c8b343126fe6300b65f3ab68ea495692a0d8839ea5c676cdfd07c55c14 0 0 0 stale",
+  "stamp_lines_sha256": "d55e7b627c470646960d1ba997470954dfc8bbc1053217e0650f0d6649ca3f3d",
+  "equality": true
+}

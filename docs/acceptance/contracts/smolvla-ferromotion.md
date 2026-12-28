@@ -92,13 +92,14 @@ No inference receipt exists. `DynamicsLab::step` is unchanged.
 ## Contract v3 pin
 
 The signed-off contract text is
-`docs/acceptance/contracts/fixtures/ferric-c567c4b8/smolvla-ferromotion-v3.md`,
-sha256 `22781a65693e08f184e4b9fbf870616ffcc8942ff4debf53264bcd7a2461f970`,
-24268 bytes, git blob `7a12a18d3c31eda1526f4472144c19a6040fb28f`. It is ferric
-`cursor/toolchain-1.100` at `c567c4b89b51745969b5e7bbe0fc4b7e2f4bc15d` and
-`cursor/fleet-energy-harness-65da` at `104fb304c0a1b491fb8db511198e278a272fdfc1`.
-The previous pin `bc5f67f054b1a84226d0438f959750697fea7a9c9eeca417b134b39a3e5c19fd`
-stays at `fixtures/ferric-9b0a2ffa/` and is superseded.
+`docs/acceptance/contracts/fixtures/ferric-d83fd527/smolvla-ferromotion-v3.md`,
+sha256 `9d8fe29d591336db92713585f40ab082fd07534c74c4fb962ee40d945ab1d5a0`,
+25460 bytes, git blob `49830f24f60e013c4bbd46123d10e6bfbb8bb4d4`. It is ferric
+`cursor/toolchain-1.100` at `d83fd527c7b339745c3cfb154897ac0c8fdbb711` and
+`cursor/fleet-energy-harness-65da` at `22ed3029dfe54e4218817ff1d6866bb8865a1c48`.
+The previous pins `22781a65693e08f184e4b9fbf870616ffcc8942ff4debf53264bcd7a2461f970`
+and `bc5f67f054b1a84226d0438f959750697fea7a9c9eeca417b134b39a3e5c19fd` stay in
+their fixture directories and are superseded.
 The version-2 pins above are superseded as the contract-document pin and are
 kept. The version-3 codec is ferric `b9fd7597c24c6f05b162c572a126749998f5c5a2`
 and fleet `160b0be18f486cf1697272c6d462d1fa1e140b0e`. The fixtures under
