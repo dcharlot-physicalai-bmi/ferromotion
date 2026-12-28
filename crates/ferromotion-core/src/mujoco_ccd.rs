@@ -533,52 +533,90 @@ fn s1d(s1: &V3, s2: &V3) -> [f64; 2] {
     }
 }
 
+/// `5491d70f` `S1D` (VA `0x8b0f0`). A segment shorter than `mjMINVAL2` returns
+/// `[0, 1]`. When the projection is outside and only `C1` shares `mu_max`'s sign,
+/// the kept endpoint is `s1` (`[1, 0]`). `64156abe` maps every outside projection
+/// to `[0, 1]` and does not test the degenerate segment.
+fn s1d_4(s1: &V3, s2: &V3) -> [f64; 2] {
+    let Some(p_o) = project_origin_line_4(s1, s2) else {
+        return [0.0, 1.0];
+    };
+    let mut mu_max = s1.x - s2.x;
+    let mut index = 0;
+    let mu = s1.y - s2.y;
+    if mu.abs() >= mu_max.abs() {
+        mu_max = mu;
+        index = 1;
+    }
+    let mu = s1.z - s2.z;
+    if mu.abs() >= mu_max.abs() {
+        mu_max = mu;
+        index = 2;
+    }
+    let c1 = p_o[index] - s2[index];
+    let c2 = s1[index] - p_o[index];
+    let comp1 = same_sign2(mu_max, c1) != 0;
+    let comp2 = same_sign2(mu_max, c2) != 0;
+    if comp1 && comp2 {
+        [c1 / mu_max, c2 / mu_max]
+    } else if comp1 {
+        [1.0, 0.0]
+    } else {
+        [0.0, 1.0]
+    }
+}
+
 /// `5491d70f` `S2D` (VA `0x8ac60`). The minors are the cross product of `(s2−s1)` and
 /// `(s3−s1)`. Inside the triangle the weights are the cofactors over `(C31+C32)+C33`,
-/// not over the 3D minor.
+/// not over the 3D minor. `projectOriginPlane` returning nonzero leaves every
+/// cofactor sign clear and falls through to the three-edge search, which starts at
+/// `S1D(s2, s3)`. `64156abe` returns `S1D(s1, s2)` on that failure.
 fn s2d_4(s1: &V3, s2: &V3, s3: &V3) -> [f64; 3] {
-    let Some(p_o) = project_origin_plane_4(s1, s2, s3) else {
-        let l = s1d(s1, s2);
-        return [l[0], l[1], 0.0];
-    };
-    let d21 = *s2 - *s1;
-    let d31 = *s3 - *s1;
-    let m14 = d21.y * d31.z - d21.z * d31.y;
-    let m24 = d21.x * d31.z - d21.z * d31.x;
-    let m34 = d21.x * d31.y - d21.y * d31.x;
-    let (mu1, mu2, mu3) = (m14.abs(), m24.abs(), m34.abs());
-    let (m_max, x, y) = if mu1 >= mu2 && mu1 >= mu3 {
-        (m14, 1, 2)
-    } else if mu2 >= mu3 {
-        (m24, 0, 2)
-    } else {
-        (m34, 0, 1)
-    };
-    let s1_2 = [s1[x], s1[y]];
-    let s2_2 = [s2[x], s2[y]];
-    let s3_2 = [s3[x], s3[y]];
-    let p_2 = [p_o[x], p_o[y]];
-    let d1 = [s1_2[0] - p_2[0], s1_2[1] - p_2[1]];
-    let d2 = [s2_2[0] - p_2[0], s2_2[1] - p_2[1]];
-    let d3 = [s3_2[0] - p_2[0], s3_2[1] - p_2[1]];
-    let c31 = d2[0] * d3[1] - d3[0] * d2[1];
-    let c32 = d3[0] * d1[1] - d1[0] * d3[1];
-    let c33 = d1[0] * d2[1] - d2[0] * d1[1];
-    let (comp1, comp2, comp3) = (same_sign2(m_max, c31) != 0, same_sign2(m_max, c32) != 0, same_sign2(m_max, c33) != 0);
-    if comp1 && comp2 && comp3 {
-        let m_det = (c31 + c32) + c33;
-        return [c31 / m_det, c32 / m_det, c33 / m_det];
+    let mut comp1 = false;
+    let mut comp2 = false;
+    let mut comp3 = false;
+    if let Some(p_o) = project_origin_plane_4(s1, s2, s3) {
+        let d21 = *s2 - *s1;
+        let d31 = *s3 - *s1;
+        let m14 = d21.y * d31.z - d21.z * d31.y;
+        let m24 = d21.x * d31.z - d21.z * d31.x;
+        let m34 = d21.x * d31.y - d21.y * d31.x;
+        let (mu1, mu2, mu3) = (m14.abs(), m24.abs(), m34.abs());
+        let (m_max, x, y) = if mu1 >= mu2 && mu1 >= mu3 {
+            (m14, 1, 2)
+        } else if mu2 >= mu3 {
+            (m24, 0, 2)
+        } else {
+            (m34, 0, 1)
+        };
+        let s1_2 = [s1[x], s1[y]];
+        let s2_2 = [s2[x], s2[y]];
+        let s3_2 = [s3[x], s3[y]];
+        let p_2 = [p_o[x], p_o[y]];
+        let d1 = [s1_2[0] - p_2[0], s1_2[1] - p_2[1]];
+        let d2 = [s2_2[0] - p_2[0], s2_2[1] - p_2[1]];
+        let d3 = [s3_2[0] - p_2[0], s3_2[1] - p_2[1]];
+        let c31 = d2[0] * d3[1] - d3[0] * d2[1];
+        let c32 = d3[0] * d1[1] - d1[0] * d3[1];
+        let c33 = d1[0] * d2[1] - d2[0] * d1[1];
+        comp1 = same_sign2(m_max, c31) != 0;
+        comp2 = same_sign2(m_max, c32) != 0;
+        comp3 = same_sign2(m_max, c33) != 0;
+        if comp1 && comp2 && comp3 {
+            let m_det = (c31 + c32) + c33;
+            return [c31 / m_det, c32 / m_det, c33 / m_det];
+        }
     }
     let mut lambda = [0.0; 3];
     let mut dmin = MAX_LIMIT;
     if !comp1 {
-        let l = s1d(s2, s3);
+        let l = s1d_4(s2, s3);
         let x = lincomb(&l, &[*s2, *s3]);
         lambda = [0.0, l[0], l[1]];
         dmin = dot3(&x, &x);
     }
     if !comp2 {
-        let l = s1d(s1, s3);
+        let l = s1d_4(s1, s3);
         let x = lincomb(&l, &[*s1, *s3]);
         let d = dot3(&x, &x);
         if d < dmin {
@@ -587,7 +625,7 @@ fn s2d_4(s1: &V3, s2: &V3, s3: &V3) -> [f64; 3] {
         }
     }
     if !comp3 {
-        let l = s1d(s1, s2);
+        let l = s1d_4(s1, s2);
         let x = lincomb(&l, &[*s1, *s2]);
         let d = dot3(&x, &x);
         if d < dmin {
@@ -716,7 +754,7 @@ fn subdistance(n: usize, simplex: &[Vertex; 4]) -> [f64; 4] {
             [l[0], l[1], l[2], 0.0]
         }
         2 => {
-            let l = s1d(s1, s2);
+            let l = if crate::fp_contract::oracle_4_0_schedules() { s1d_4(s1, s2) } else { s1d(s1, s2) };
             [l[0], l[1], 0.0, 0.0]
         }
         _ => [1.0, 0.0, 0.0, 0.0],
