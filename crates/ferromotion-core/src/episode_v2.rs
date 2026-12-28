@@ -625,6 +625,10 @@ fn require_on_grid(origin_ns: u64, period: NsRational, t0: NsRational) -> Result
     if step == 0 || (lhs - base) % step != 0 {
         return Err(EpisodeError::OffGrid);
     }
+    let k = (lhs - base) / step;
+    if k > u128::from(u64::MAX) {
+        return Err(EpisodeError::Overflow);
+    }
     Ok(())
 }
 

@@ -21,19 +21,23 @@
 /// [`FERRIC_V3_CONTRACT_REVISION`]. The codec in this file is still version 2.
 pub const FERRIC_CONTRACT_REVISION: &str = "3ee11c015e3478c7c4aa0409499346f79ab1c8ce";
 
-/// Ferric commit of the signed-off chunk-v3 contract text on `cursor/toolchain-1.100`.
-/// The same bytes are at [`FERRIC_V3_CONTRACT_FLEET_REVISION`]. Not a codec pin.
-pub const FERRIC_V3_CONTRACT_REVISION: &str = "9b0a2ffab2dcf902e0bec726cf30c437c69a6e84";
+/// Ferric commit of the revised chunk-v3 contract text on `cursor/toolchain-1.100`.
+/// The same bytes are at [`FERRIC_V3_CONTRACT_FLEET_REVISION`].
+pub const FERRIC_V3_CONTRACT_REVISION: &str = "c567c4b89b51745969b5e7bbe0fc4b7e2f4bc15d";
 
 /// Fleet branch commit that carries the same chunk-v3 contract bytes.
-pub const FERRIC_V3_CONTRACT_FLEET_REVISION: &str = "13ffe43a30ade6f514697286a2af00f0bbbc6c2a";
+pub const FERRIC_V3_CONTRACT_FLEET_REVISION: &str = "104fb304c0a1b491fb8db511198e278a272fdfc1";
 
 /// sha256 of `docs/acceptance/contracts/smolvla-ferromotion-v3.md` at both commits above.
 pub const FERRIC_V3_CONTRACT_SHA256: &str =
-    "bc5f67f054b1a84226d0438f959750697fea7a9c9eeca417b134b39a3e5c19fd";
+    "22781a65693e08f184e4b9fbf870616ffcc8942ff4debf53264bcd7a2461f970";
 
-/// Git blob of that file. 21831 bytes.
-pub const FERRIC_V3_CONTRACT_BLOB: &str = "b178ba4dfa051412653a9694211d383e2fa049c6";
+/// Git blob of that file. 24268 bytes.
+pub const FERRIC_V3_CONTRACT_BLOB: &str = "7a12a18d3c31eda1526f4472144c19a6040fb28f";
+
+/// Superseded contract pin. The file stays at `fixtures/ferric-9b0a2ffa/`.
+pub const FERRIC_V3_CONTRACT_SHA256_SUPERSEDED: &str =
+    "bc5f67f054b1a84226d0438f959750697fea7a9c9eeca417b134b39a3e5c19fd";
 
 /// Toolchain commit of the version-3 codec. The contract bytes above are unchanged.
 pub const FERRIC_V3_CODEC_REVISION: &str = "b9fd7597c24c6f05b162c572a126749998f5c5a2";

@@ -5,7 +5,7 @@ The episode clock implemented in `crates/ferromotion-core/src/episode_v2.rs` is 
 Two documents are the sources for this text:
 
 * ferromorphic `docs/contracts/ferromotion-clock.md` at `30812e26027cafa50e17c848e5afe57b1f246838`, the envelope v2 and binding 1 section.
-* ferric `docs/acceptance/contracts/smolvla-ferromotion-v3.md`, sha256 `bc5f67f054b1a84226d0438f959750697fea7a9c9eeca417b134b39a3e5c19fd`, lines 246–250. That file is pinned at ferric `9b0a2ffab2dcf902e0bec726cf30c437c69a6e84` and `13ffe43a30ade6f514697286a2af00f0bbbc6c2a`. The 30 Hz restriction lives there, in the SO-100 profile, and not in this parser.
+* ferric `docs/acceptance/contracts/smolvla-ferromotion-v3.md`, sha256 `22781a65693e08f184e4b9fbf870616ffcc8942ff4debf53264bcd7a2461f970`, lines 270–274. That file is pinned at ferric `c567c4b89b51745969b5e7bbe0fc4b7e2f4bc15d` and `104fb304c0a1b491fb8db511198e278a272fdfc1`. The 30 Hz restriction lives there, in the SO-100 profile, and not in this parser. The superseded contract sha256 is `bc5f67f054b1a84226d0438f959750697fea7a9c9eeca417b134b39a3e5c19fd`.
 
 `EPISODE_ENVELOPE_INTEROPERABLE` stays false. `FERROMORPHIC_BIND_VERIFIED` stays false. `JOINT_LOOP_EXECUTED` stays false. Parsing an envelope or accepting a binding does not run inference and does not run a joint step.
 
@@ -56,22 +56,22 @@ Rules:
 
 The grid identity is `t0_num_ns * period_den == (origin_ns * period_den + k * period_num_ns) * t0_den` for some integer `k >= 0`. The implementation uses the divisibility form: `d = t0_num_ns * period_den - origin_ns * period_den * t0_den` must be `>= 0`, and `period_num_ns * t0_den` must divide `d`. Every product is checked `u128`. `d < 0` is `BeforeOrigin`. A non-zero remainder is `OffGrid`. A product that does not fit is `Overflow`.
 
-`n = 0` on a chunk body is `CodecError::Horizon`. On a binding, `verify_chunk_binding` calls `check_horizon` and maps that same refusal to `EpisodeError::NoActionSteps`. `n > 50` is `Horizon` on the chunk body and `TooManyActionSteps` on the binding. Identifiers are internal. Hold is a receiver state: no chunk yet, source `home`, or the current chunk has no steps left, source `hold`. It is not an `n = 0` binding. The proposed v3/SO-100 profile below retires the `home` source. That retirement is not implemented.
+`n = 0` on a chunk body is `CodecError::Horizon`. On a binding, `verify_chunk_binding` calls `check_horizon` and maps that same refusal to `EpisodeError::NoActionSteps`. `n > 50` is `Horizon` on the chunk body and `TooManyActionSteps` on the binding. Identifiers are internal. Hold is a receiver state: no chunk yet, source `home`, or the current chunk has no steps left, source `hold`. It is not an `n = 0` binding. For the v3/SO-100 profile the `home` source is retired. A step before any accepted chunk is refused as `NoBinding`. It is not stamped.
 
 ## Where 30 Hz is required
 
 Envelope v2 accepts any reduced `dt` and period that satisfy the rules above. Ferric's SO-100 profile, lines 246–250 of the pinned v3 contract, is what refuses anything else. For that profile the only legal clock is 30 Hz with 20 substeps: period `100000000/3`, dt `5000000/3`. This crate does not apply that profile.
 
-## Hold and staleness (proposed for ferric v3 text revision)
+## Hold and staleness
 
-Proposed. Not implemented. `EPISODE_ENVELOPE_INTEROPERABLE`, `FERROMORPHIC_BIND_VERIFIED`, and `JOINT_LOOP_EXECUTED` stay false. This section waits for a revised ferric contract sha before any code change.
+Implemented in `crates/ferromotion-core/src/binding_receiver.rs` against ferric contract sha256 `22781a65693e08f184e4b9fbf870616ffcc8942ff4debf53264bcd7a2461f970`. `EPISODE_ENVELOPE_INTEROPERABLE`, `FERROMORPHIC_BIND_VERIFIED`, and `JOINT_LOOP_EXECUTED` stay false. The ferric stamp section lists `hold` as `none`, `late`, or `stale`, and leaves the hold policy to this contract. This receiver also writes `exhausted`.
 
 1. There are no wall-clock thresholds. Plant time is the envelope grid, in exact integer rationals, with products checked in `u128`. An accepted binding covers `[t0, t0 + n * period)`. Substep `s` at plant time `t` uses `action_index = floor((t - t0) / period)` of the newest accepted binding that covers `t`. The grid index `k` is bounded to `u64`. A product that does not fit in `u128` is `Overflow`.
 2. `Late` means `t0` is strictly less than the last accepted binding's `t0` in the episode (refusal 12; an equal `t0` is `RepeatedT0`). It is ordering, not plant time. `Stale` means `t0 + n * period <=` plant time at acceptance, compared as exact rationals. A binding with `t0 < t < t0 + n * period` is accepted and starts at `floor((t - t0) / period)`. `Late` is checked before `Stale`.
 3. Hold: when no accepted binding covers `t`, the receiver applies a zero-order hold of the last applied position target, with no extrapolation. The stamp repeats that binding's hash, `chunk_index`, and `action_index`. The substep counter keeps counting. The `hold` field is the text value in item 6.
 4. A step before any accepted chunk is refused (`NoBinding`). For the v3/SO-100 profile the `home` source is retired. The sentence above, "Hold is a receiver state", still describes the code. The retirement is this proposal.
 5. A hold never crosses `episode_nonce`.
-6. The stamp is text. One `ferromorphic-step 3` line per substep, LF-terminated ASCII. The fields are `binding_sha256` (64 lowercase hex, the SHA-256 of the binding-1 text), `chunk_index` `u64`, `action_index` `u32`, `substep_index` `u32`, and `hold`. `substep_index` lies in `[0, S)`, where `S = period / dt` is an integer (20 for SO-100). `hold` is one of `none`, `exhausted`, `late`, `stale`. `none` means an accepted binding covers the substep. `late` or `stale` means none covers it and the most recent binding presented since the last accepted one was refused `Late` or `Stale`. `exhausted` is any other uncovered substep. `StepReceipt` pins the SHA-256 of the exact stamp lines.
+6. The stamp is text. One `ferromorphic-step 3` line per substep, LF-terminated ASCII, in this order: `binding_sha256` (64 lowercase hex, the SHA-256 of the binding-1 text), `chunk_index` `u64`, `action_index` `u32`, `substep_index` `u32`, and `hold`. `substep_index` lies in `[0, S)`, where `S = period / dt` is an integer (20 for SO-100). `hold` is one of `none`, `exhausted`, `late`, `stale`. `none` means an accepted binding covers the substep. `late` or `stale` means none covers it and the most recent binding presented since the last accepted one was refused `Late` or `Stale`. `exhausted` is any other uncovered substep. The line is `binding_sha256 <hex> chunk_index <u64> action_index <u32> substep_index <u32> hold <token>` and a newline. `StepReceipt` pins the SHA-256 of the exact stamp lines. The receiver pins that digest as `stamp_stream_sha256`.
 
 ## Full state v1
 

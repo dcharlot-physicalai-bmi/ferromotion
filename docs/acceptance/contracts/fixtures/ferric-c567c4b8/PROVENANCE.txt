@@ -1,0 +1,22 @@
+Copied from github.com/dcharlot-physicalai-bmi/ferric
+path docs/acceptance/contracts/smolvla-ferromotion-v3.md
+
+sha256 22781a65693e08f184e4b9fbf870616ffcc8942ff4debf53264bcd7a2461f970
+size 24268 bytes
+git blob 7a12a18d3c31eda1526f4472144c19a6040fb28f
+
+The same bytes are at both commits:
+
+branch cursor/toolchain-1.100
+commit c567c4b89b51745969b5e7bbe0fc4b7e2f4bc15d
+
+branch cursor/fleet-energy-harness-65da
+commit 104fb304c0a1b491fb8db511198e278a272fdfc1
+
+Supersedes the contract pin
+sha256 bc5f67f054b1a84226d0438f959750697fea7a9c9eeca417b134b39a3e5c19fd
+at fixtures/ferric-9b0a2ffa/. That file is not deleted.
+
+The version-2 codec pins stay:
+contract 3ee11c015e3478c7c4aa0409499346f79ab1c8ce
+empty fixture c05228929efc3bcb4210b475dd959370fa69893a
