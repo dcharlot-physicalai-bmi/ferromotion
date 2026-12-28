@@ -440,7 +440,10 @@ impl MeshPolygon {
     }
 
     fn paths(&self) -> Vec<Vec<usize>> {
-        if self.edges.len() == 3 {
+        // `64156abe` `MeshPolygon::Paths` returns a triangle as the three edge starts, in the
+        // order the edges were stored. `4849b2dd` and `5491d70f` dropped that shortcut and walk
+        // the edges, so a triangle whose edges are not stored in cycle order comes out reversed.
+        if self.edges.len() == 3 && !crate::fp_contract::oracle_4_0_schedules() {
             return vec![vec![self.edges[0].0, self.edges[1].0, self.edges[2].0]];
         }
         let mut paths = Vec::new();
