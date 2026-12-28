@@ -972,9 +972,13 @@ impl SmoothModel {
             let frc_spring = -x * t.stiffness;
             let frc_damper = -ten_velocity[i] * t.damping;
             if frc_spring != 0.0 || frc_damper != 0.0 {
+                // `5491d70f` and `4849b2dd` `mj_springdamper` (`mulsd` then `addsd` of the
+                // accumulator into the product). `64156abe` is the same instruction pair;
+                // the 3.13 path keeps the fused add that its 212-step receipt was measured with.
+                let unfused = crate::fp_contract::oracle_4_0_schedules();
                 for (&k, &jv) in t.colind.iter().zip(&ten_j[i]) {
-                    qfrc_spring[k] = jv.mul_add(frc_spring, qfrc_spring[k]);
-                    qfrc_damper[k] = jv.mul_add(frc_damper, qfrc_damper[k]);
+                    qfrc_spring[k] = if unfused { (jv * frc_spring) + qfrc_spring[k] } else { jv.mul_add(frc_spring, qfrc_spring[k]) };
+                    qfrc_damper[k] = if unfused { (jv * frc_damper) + qfrc_damper[k] } else { jv.mul_add(frc_damper, qfrc_damper[k]) };
                 }
             }
         }
