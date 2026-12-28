@@ -484,6 +484,8 @@ struct Ctx {
     jt: crate::mujoco_sparse::Rows,
     m_rows: crate::mujoco_sparse::Rows,
     chol: Option<crate::mujoco_sparse::Chol>,
+    /// `5491d70f` `ndowndate`: sparse Hessian downdates since the last full factor.
+    ndowndate: usize,
     /// the sparse cone factor `Lcone`, on `L`'s pattern
     chol_cone: Option<crate::mujoco_sparse::Chol>,
     cost: f64,
@@ -578,6 +580,8 @@ impl Ctx {
             let mut chol = self.chol.take().unwrap_or_else(|| crate::mujoco_sparse::Chol::symbolic(&h));
             chol.numeric(&h, MJ_MINVAL);
             self.chol = Some(chol);
+            // `5491d70f` `FactorizeHessian` clears the downdate count with the new factor.
+            self.ndowndate = 0;
             if self.ncone > 0 {
                 self.hessian_cone();
             }
@@ -737,10 +741,27 @@ impl Ctx {
     /// `HessianIncremental`
     fn hessian_incremental(&mut self, oldstate: &[i32]) {
         let nv = self.nv;
+        // `4849b2dd` and `5491d70f` rebuild `H` and `L` once sparse downdates reach 32.
+        // `64156abe` keeps rank-updating. The rebuild returns before the cone update.
+        if crate::fp_contract::oracle_4_0_schedules() && self.sparse {
+            let mut step = 0usize;
+            for i in 0..self.nefc {
+                if oldstate[i] != self.state[i] && oldstate[i] == QUADRATIC && self.state[i] != QUADRATIC {
+                    step += 1;
+                }
+            }
+            if step > 0 && self.ndowndate + step >= 32 {
+                self.factorize();
+                return;
+            }
+        }
         for i in 0..self.nefc {
             let plus = if oldstate[i] != QUADRATIC && self.state[i] == QUADRATIC {
                 true
             } else if oldstate[i] == QUADRATIC && self.state[i] != QUADRATIC {
+                if crate::fp_contract::oracle_4_0_schedules() && self.sparse {
+                    self.ndowndate += 1;
+                }
                 false
             } else {
                 continue;
@@ -1508,6 +1529,7 @@ impl SmoothModel {
                 jt,
                 m_rows,
                 chol: None,
+                ndowndate: 0,
                 chol_cone: None,
                 cost: 0.0,
                 quad_gauss: [0.0; 3],
