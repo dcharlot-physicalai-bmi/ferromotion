@@ -2,8 +2,11 @@
 //!
 //! A v3 chunk is authenticated by `chunk_sha256` before the binding is accepted.
 //! `Late` is an ordering refusal and is checked before `Stale`. Plant time is an
-//! exact rational. The stamp is one LF-terminated `ferromorphic-step 3` line per
-//! substep. `predict_action_chunk` is not called here.
+//! exact rational. The stamp is a `ferromorphic-step 3` stream: the header line,
+//! then one LF-terminated line per substep. `predict_action_chunk` is not called here.
+
+/// Header line of a `ferromorphic-step 3` stamp stream, without its newline.
+pub const STEP_STAMP_HEADER: &str = "ferromorphic-step 3";
 
 use crate::episode_v2::{
     BindingState, ChunkBinding, ChunkFacts, EpisodeEnvelopeV2, EpisodeError, NsRational,
@@ -69,12 +72,47 @@ struct Accepted {
     start_action: u32,
     rows: Vec<Vec<f32>>,
     last_action: u32,
+    accepted_at: u64,
+}
+
+/// A binding accepted in this episode, and the plant substep at which it was accepted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AcceptedBinding {
+    binding: ChunkBinding,
+    sha256: [u8; 32],
+    accepted_at: u64,
+}
+
+impl AcceptedBinding {
+    /// The binding record.
+    #[must_use]
+    pub fn binding(&self) -> &ChunkBinding {
+        &self.binding
+    }
+
+    /// SHA-256 of its exact canonical text.
+    #[must_use]
+    pub fn sha256(&self) -> [u8; 32] {
+        self.sha256
+    }
+
+    /// The plant substep at which it was accepted.
+    #[must_use]
+    pub fn accepted_at(&self) -> u64 {
+        self.accepted_at
+    }
 }
 
 /// Receiver for one envelope. A hold never crosses `episode_nonce`.
+///
+/// Only the newest accepted binding is applied. When that binding ends, the
+/// receiver holds. It does not fall back to an older binding that still covers
+/// the plant time, because that fallback would drop `chunk_index`.
 pub struct BindingReceiver {
     envelope: EpisodeEnvelopeV2,
+    mode: &'static str,
     accepted: Option<Accepted>,
+    history: Vec<AcceptedBinding>,
     previous: Option<BindingState>,
     last_refusal: Option<Hold>,
     last_target: Option<Vec<f32>>,
@@ -85,12 +123,20 @@ impl BindingReceiver {
     pub fn new(envelope: EpisodeEnvelopeV2) -> Self {
         Self {
             envelope,
+            mode: "clocked",
             accepted: None,
+            history: Vec::new(),
             previous: None,
             last_refusal: None,
             last_target: None,
             stamp: Vec::new(),
         }
+    }
+
+    /// Bindings accepted so far, in acceptance order.
+    #[must_use]
+    pub fn accepted_bindings(&self) -> &[AcceptedBinding] {
+        &self.history
     }
 
     pub fn envelope(&self) -> &EpisodeEnvelopeV2 {
@@ -150,14 +196,22 @@ impl BindingReceiver {
             0
         };
         let rows = rows_of(&chunk);
+        let accepted_at = step_of(&self.envelope, plant)?;
+        let binding_sha256 = sha256(binding.to_text().as_bytes());
         self.accepted = Some(Accepted {
-            binding_sha256: sha256(binding.to_text().as_bytes()),
+            binding_sha256,
             chunk_index: binding.chunk_index(),
             t0: binding.t0(),
             n: binding.n_action_steps(),
             start_action: start,
             rows,
             last_action: start,
+            accepted_at,
+        });
+        self.history.push(AcceptedBinding {
+            binding: *binding,
+            sha256: binding_sha256,
+            accepted_at,
         });
         self.previous = Some(state);
         self.last_refusal = None;
@@ -182,24 +236,29 @@ impl BindingReceiver {
             return Err(ReceiverError::Overflow);
         }
         let s = steps as u32;
+        let step = step_of(&self.envelope, plant)?;
+        let sub = u32::try_from(step % u64::from(s)).map_err(|_| ReceiverError::Overflow)?;
         if let Some(accepted) = self.accepted.as_ref() {
             let end = add_periods(accepted.t0, accepted.n, period)?;
-            if !rational_lt(plant, accepted.t0)? && plant_lt_end(plant, end)? {
+            if accepted.accepted_at <= step
+                && !rational_lt(plant, accepted.t0)?
+                && plant_lt_end(plant, end)?
+            {
                 let action = action_index(plant, accepted.t0, period)?;
                 if action >= accepted.start_action && action < accepted.n {
-                    let sub = substep_index(plant, accepted.t0, period, dt)?;
-                    if sub >= s {
-                        return Err(ReceiverError::Overflow);
-                    }
                     let target = accepted.rows[action as usize].clone();
                     let line = stamp_line(
+                        self.envelope.epoch(),
+                        step,
+                        self.envelope.dt_bits(),
+                        self.mode,
                         &accepted.binding_sha256,
                         accepted.chunk_index,
                         action,
                         sub,
                         Hold::None,
                     );
-                    self.stamp.extend_from_slice(line.as_bytes());
+                    self.push_stamp(&line);
                     self.last_target = Some(target.clone());
                     if let Some(accepted) = self.accepted.as_mut() {
                         accepted.last_action = action;
@@ -219,17 +278,27 @@ impl BindingReceiver {
             return Err(ReceiverError::NoBinding);
         };
         let hold = self.last_refusal.unwrap_or(Hold::Exhausted);
-        let sub = substep_index_unbounded(plant, self.envelope.origin_ns(), dt)?;
-        let sub = sub % s;
         let line = stamp_line(
+            self.envelope.epoch(),
+            step,
+            self.envelope.dt_bits(),
+            self.mode,
             &accepted.binding_sha256,
             accepted.chunk_index,
             accepted.last_action,
             sub,
             hold,
         );
-        self.stamp.extend_from_slice(line.as_bytes());
+        self.push_stamp(&line);
         Ok(Substep { line, target, hold })
+    }
+
+    fn push_stamp(&mut self, line: &str) {
+        if self.stamp.is_empty() {
+            self.stamp.extend_from_slice(STEP_STAMP_HEADER.as_bytes());
+            self.stamp.push(b'\n');
+        }
+        self.stamp.extend_from_slice(line.as_bytes());
     }
 }
 
@@ -287,6 +356,10 @@ fn rows_of(chunk: &ActionChunkV3) -> Vec<Vec<f32>> {
 }
 
 fn stamp_line(
+    epoch: u64,
+    step: u64,
+    dt_bits: u64,
+    mode: &str,
     binding_sha256: &[u8; 32],
     chunk_index: u64,
     action_index: u32,
@@ -295,37 +368,264 @@ fn stamp_line(
 ) -> String {
     let hex: String = binding_sha256.iter().map(|b| format!("{b:02x}")).collect();
     format!(
-        "stamp {hex} {chunk_index} {action_index} {substep_index} {}\n",
+        "epoch {epoch} step {step} dt_bits {dt_bits:016x} mode {mode} binding_sha256 {hex} chunk_index {chunk_index} action_index {action_index} substep_index {substep_index} hold {}\n",
         hold.token()
     )
 }
 
 /// Check one canonical stamp line against `n_action_steps` and `S`.
 pub fn check_stamp_line(line: &str, n_action_steps: u32, steps: u32) -> Result<(), ReceiverError> {
-    let line = line.strip_suffix('\n').unwrap_or(line);
-    let parts: Vec<&str> = line.split(' ').collect();
-    if parts.len() != 6 || parts[0] != "stamp" {
+    let parsed = parse_stamp_line(line.strip_suffix('\n').unwrap_or(line))?;
+    if parsed.action_index >= n_action_steps {
+        return Err(ReceiverError::ActionIndex);
+    }
+    if parsed.substep_index >= steps {
+        return Err(ReceiverError::SubstepIndex);
+    }
+    Ok(())
+}
+
+/// One parsed `ferromorphic-step 3` line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StampLine {
+    pub epoch: u64,
+    pub step: u64,
+    pub dt_bits: u64,
+    pub mode: &'static str,
+    pub binding_sha256: [u8; 32],
+    pub chunk_index: u64,
+    pub action_index: u32,
+    pub substep_index: u32,
+    pub hold: Hold,
+}
+
+/// Parse a canonical `ferromorphic-step 3` stream. Syntax only.
+pub fn parse_stamp_stream(text: &str) -> Result<Vec<StampLine>, ReceiverError> {
+    if text.is_empty() || !text.ends_with('\n') {
         return Err(ReceiverError::StampLine);
     }
-    if parts[1].len() != 64
-        || !parts[1]
+    let mut lines = text[..text.len() - 1].split('\n');
+    if lines.next() != Some(STEP_STAMP_HEADER) {
+        return Err(ReceiverError::StampLine);
+    }
+    let mut out = Vec::new();
+    for line in lines {
+        out.push(parse_stamp_line(line)?);
+    }
+    if out.is_empty() {
+        return Err(ReceiverError::StampLine);
+    }
+    Ok(out)
+}
+
+fn parse_stamp_line(line: &str) -> Result<StampLine, ReceiverError> {
+    const KEYS: [&str; 9] = [
+        "epoch",
+        "step",
+        "dt_bits",
+        "mode",
+        "binding_sha256",
+        "chunk_index",
+        "action_index",
+        "substep_index",
+        "hold",
+    ];
+    let parts: Vec<&str> = line.split(' ').collect();
+    if parts.len() != 18 {
+        return Err(ReceiverError::StampLine);
+    }
+    for (i, key) in KEYS.iter().enumerate() {
+        if parts[2 * i] != *key || parts[2 * i + 1].is_empty() {
+            return Err(ReceiverError::StampLine);
+        }
+    }
+    let epoch = parse_u64(parts[1])?;
+    let step = parse_u64(parts[3])?;
+    if parts[5].len() != 16
+        || !parts[5]
             .bytes()
             .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
     {
         return Err(ReceiverError::StampLine);
     }
-    let action: u32 = parts[3].parse().map_err(|_| ReceiverError::StampLine)?;
-    let sub: u32 = parts[4].parse().map_err(|_| ReceiverError::StampLine)?;
-    if action >= n_action_steps {
-        return Err(ReceiverError::ActionIndex);
-    }
-    if sub >= steps {
-        return Err(ReceiverError::SubstepIndex);
-    }
-    if !matches!(parts[5], "none" | "exhausted" | "late" | "stale") {
+    let dt_bits = u64::from_str_radix(parts[5], 16).map_err(|_| ReceiverError::StampLine)?;
+    let mode = match parts[7] {
+        "clocked" => "clocked",
+        "event" => "event",
+        _ => return Err(ReceiverError::StampLine),
+    };
+    if parts[9].len() != 64
+        || !parts[9]
+            .bytes()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+    {
         return Err(ReceiverError::StampLine);
     }
-    Ok(())
+    let mut binding_sha256 = [0u8; 32];
+    for (i, slot) in binding_sha256.iter_mut().enumerate() {
+        *slot = u8::from_str_radix(&parts[9][i * 2..i * 2 + 2], 16)
+            .map_err(|_| ReceiverError::StampLine)?;
+    }
+    let chunk_index = parse_u64(parts[11])?;
+    let action_index = u32::try_from(parse_u64(parts[13])?).map_err(|_| ReceiverError::Overflow)?;
+    let substep_index =
+        u32::try_from(parse_u64(parts[15])?).map_err(|_| ReceiverError::Overflow)?;
+    let hold = match parts[17] {
+        "none" => Hold::None,
+        "exhausted" => Hold::Exhausted,
+        "late" => Hold::Late,
+        "stale" => Hold::Stale,
+        _ => return Err(ReceiverError::StampLine),
+    };
+    Ok(StampLine {
+        epoch,
+        step,
+        dt_bits,
+        mode,
+        binding_sha256,
+        chunk_index,
+        action_index,
+        substep_index,
+        hold,
+    })
+}
+
+fn parse_u64(text: &str) -> Result<u64, ReceiverError> {
+    if text.is_empty()
+        || (text.len() > 1 && text.starts_with('0'))
+        || !text.bytes().all(|c| c.is_ascii_digit())
+    {
+        return Err(ReceiverError::StampLine);
+    }
+    text.parse().map_err(|_| ReceiverError::StampLine)
+}
+
+/// Verify a `ferromorphic-step 3` stream against the envelope and the bindings
+/// accepted in that episode.
+///
+/// The newest accepted binding is the only one applied. A line that falls back
+/// to an older binding drops `chunk_index` and is refused.
+pub fn verify_stamp_stream(
+    envelope: &EpisodeEnvelopeV2,
+    accepted: &[AcceptedBinding],
+    text: &str,
+) -> Result<Vec<StampLine>, ReceiverError> {
+    let lines = parse_stamp_stream(text)?;
+    let steps = u32::try_from(envelope.steps_per_action()).map_err(|_| ReceiverError::Overflow)?;
+    let mut last_none: Option<(u64, u32, u32)> = None;
+    let mut applied: Option<([u8; 32], u64, u32)> = None;
+    for (n, line) in lines.iter().enumerate() {
+        if line.epoch != envelope.epoch() || line.dt_bits != envelope.dt_bits() {
+            return Err(ReceiverError::StampLine);
+        }
+        if n > 0 && line.step != lines[n - 1].step + 1 {
+            return Err(ReceiverError::StampLine);
+        }
+        let Some(record) = accepted.iter().find(|a| a.sha256 == line.binding_sha256) else {
+            return Err(ReceiverError::StampLine);
+        };
+        if line.chunk_index != record.binding.chunk_index() {
+            return Err(ReceiverError::StampLine);
+        }
+        if line.action_index >= record.binding.n_action_steps() {
+            return Err(ReceiverError::ActionIndex);
+        }
+        if line.substep_index >= steps {
+            return Err(ReceiverError::SubstepIndex);
+        }
+        if u64::from(line.substep_index) != line.step % u64::from(steps) {
+            return Err(ReceiverError::StampLine);
+        }
+        let covering = newest_covering(envelope, accepted, line.step)?;
+        if line.hold == Hold::None {
+            let triple = (line.chunk_index, line.action_index, line.substep_index);
+            if last_none.is_some_and(|prev| triple <= prev) {
+                return Err(ReceiverError::StampLine);
+            }
+            last_none = Some(triple);
+            let Some((sha, chunk, action)) = covering else {
+                return Err(ReceiverError::StampLine);
+            };
+            if sha != line.binding_sha256
+                || chunk != line.chunk_index
+                || action != line.action_index
+            {
+                return Err(ReceiverError::StampLine);
+            }
+            applied = Some((line.binding_sha256, line.chunk_index, line.action_index));
+        } else {
+            if covering.is_some() {
+                return Err(ReceiverError::StampLine);
+            }
+            let Some(last) = applied else {
+                return Err(ReceiverError::NoBinding);
+            };
+            if last != (line.binding_sha256, line.chunk_index, line.action_index) {
+                return Err(ReceiverError::StampLine);
+            }
+        }
+    }
+    Ok(lines)
+}
+
+fn newest_covering(
+    envelope: &EpisodeEnvelopeV2,
+    accepted: &[AcceptedBinding],
+    step: u64,
+) -> Result<Option<([u8; 32], u64, u32)>, ReceiverError> {
+    let Some(record) = accepted.iter().rev().find(|a| a.accepted_at <= step) else {
+        return Ok(None);
+    };
+    let plant = plant_of(envelope, step)?;
+    let end = add_periods(
+        record.binding.t0(),
+        record.binding.n_action_steps(),
+        envelope.period(),
+    )?;
+    if rational_lt(plant, record.binding.t0())? || !plant_lt_end(plant, end)? {
+        return Ok(None);
+    }
+    let action = action_index(plant, record.binding.t0(), envelope.period())?;
+    Ok(Some((record.sha256, record.binding.chunk_index(), action)))
+}
+
+fn step_of(envelope: &EpisodeEnvelopeV2, plant: NsRational) -> Result<u64, ReceiverError> {
+    let origin = Wide {
+        num: u128::from(envelope.origin_ns()),
+        den: 1,
+    };
+    let offset = sub(wide(plant), origin)?;
+    let num = mul(offset.num, u128::from(envelope.dt().den()))?;
+    let den = mul(offset.den, u128::from(envelope.dt().num_ns()))?;
+    if den == 0 || num % den != 0 {
+        return Err(ReceiverError::StampLine);
+    }
+    u64::try_from(num / den).map_err(|_| ReceiverError::Overflow)
+}
+
+fn plant_of(envelope: &EpisodeEnvelopeV2, step: u64) -> Result<NsRational, ReceiverError> {
+    let dt = envelope.dt();
+    let add = u128::from(step)
+        .checked_mul(u128::from(dt.num_ns()))
+        .ok_or(ReceiverError::Overflow)?;
+    let num = u128::from(envelope.origin_ns())
+        .checked_mul(u128::from(dt.den()))
+        .and_then(|base| base.checked_add(add))
+        .ok_or(ReceiverError::Overflow)?;
+    let den = u128::from(dt.den());
+    let g = gcd_u128(num, den);
+    let num = u64::try_from(num / g).map_err(|_| ReceiverError::Overflow)?;
+    let den = u64::try_from(den / g).map_err(|_| ReceiverError::Overflow)?;
+    NsRational::try_new(num, den).map_err(|_| ReceiverError::Overflow)
+}
+
+fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
+    while b != 0 {
+        let r = a % b;
+        a = b;
+        b = r;
+    }
+    a
 }
 
 fn grid_k(origin_ns: u64, period: NsRational, t0: NsRational) -> Result<u64, ReceiverError> {
@@ -388,33 +688,6 @@ fn action_index(
 ) -> Result<u32, ReceiverError> {
     let delta = sub(wide(plant), wide(t0))?;
     let index = floor_div(delta, wide(period))?;
-    u32::try_from(index).map_err(|_| ReceiverError::Overflow)
-}
-
-fn substep_index(
-    plant: NsRational,
-    t0: NsRational,
-    period: NsRational,
-    dt: NsRational,
-) -> Result<u32, ReceiverError> {
-    let action = action_index(plant, t0, period)?;
-    let start = add_periods(t0, action, period)?;
-    let offset = sub(wide(plant), start)?;
-    let index = floor_div(offset, wide(dt))?;
-    u32::try_from(index).map_err(|_| ReceiverError::Overflow)
-}
-
-fn substep_index_unbounded(
-    plant: NsRational,
-    origin_ns: u64,
-    dt: NsRational,
-) -> Result<u32, ReceiverError> {
-    let origin = Wide {
-        num: u128::from(origin_ns),
-        den: 1,
-    };
-    let offset = sub(wide(plant), origin)?;
-    let index = floor_div(offset, wide(dt))?;
     u32::try_from(index).map_err(|_| ReceiverError::Overflow)
 }
 

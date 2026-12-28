@@ -1,0 +1,23 @@
+Copied from github.com/dcharlot-physicalai-bmi/ferromorphic
+branch cursor/scientific-verification-ci-5e0f
+commit 00c9eb004276868f4d8932c9359211b6db5cef97
+CI run 52261029087, conclusion success
+
+tools/fixtures/step3-so100-sequence.txt
+sha256 ce1caecf8b185c25d01cc211eced0ec9e32c3f8ef3d5aec8830683e1df639145
+11480 bytes
+
+tools/fixtures/step3-so100-late.txt
+sha256 ab6e13b03cde175bb8d850c585d618ca279bdd42967a65c504258db4cc5ca692
+11380 bytes
+
+tools/fixtures/step3-so100-stale.txt
+sha256 32210b90457834b02dab3011968f9fbd5d8cffb7180a98ef570c6b871e7ecfad
+11500 bytes
+
+tools/fixtures/step3-so100-partial-overlap.txt
+sha256 e70978de0b20a073bf7cf901f98e98ec21b5b61fda657ab5cc59391fdc8bd715
+3810 bytes
+
+The ChunkBinding 1 fixtures stay at fixtures/ferromorphic-05bbbf53/.
+The ferric v3 contract pin stays sha256 9d8fe29d591336db92713585f40ab082fd07534c74c4fb962ee40d945ab1d5a0.

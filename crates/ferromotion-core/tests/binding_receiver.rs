@@ -95,9 +95,12 @@ fn two_chunk_sequence_stamps_every_substep_and_pins_the_stream() {
             .unwrap();
         assert_eq!(step.hold, Hold::None);
         assert!(step.line.ends_with('\n'));
-        assert!(step.line.starts_with("stamp "));
+        assert!(step.line.starts_with("epoch 1 step "));
         assert!(step.line.ends_with(" none\n"));
-        assert!(step.line.contains(&format!(" 0 {s} none\n")));
+        assert!(
+            step.line
+                .contains(&format!(" substep_index {s} hold none\n"))
+        );
         lines.push_str(&step.line);
     }
     let b1 = binding(rx.envelope(), 1, rat(100_000_000, 3), 1, &bodies[1]);
@@ -107,13 +110,17 @@ fn two_chunk_sequence_stamps_every_substep_and_pins_the_stream() {
             .substep(plant_at(20 + s), rx.envelope().episode_nonce())
             .unwrap();
         assert_eq!(step.hold, Hold::None);
-        assert!(step.line.contains(&format!(" 1 0 {s} none\n")));
+        assert!(step.line.contains(&format!(
+            " chunk_index 1 action_index 0 substep_index {s} hold none\n"
+        )));
         lines.push_str(&step.line);
     }
-    assert_eq!(rx.stamp_bytes(), lines.as_bytes());
+    let mut stream = String::from("ferromorphic-step 3\n");
+    stream.push_str(&lines);
+    assert_eq!(rx.stamp_bytes(), stream.as_bytes());
     assert_eq!(
         digest_sha256(rx.stamp_bytes()),
-        digest_sha256(lines.as_bytes())
+        digest_sha256(stream.as_bytes())
     );
     assert_eq!(lines.lines().count(), 40);
 }
@@ -133,7 +140,7 @@ fn partly_elapsed_chunk_starts_at_the_covering_action() {
     assert_eq!(rx.accept(&bind, &body, plant).unwrap(), 3);
     let step = rx.substep(plant, rx.envelope().episode_nonce()).unwrap();
     assert_eq!(step.hold, Hold::None);
-    assert!(step.line.contains(" 0 3 "));
+    assert!(step.line.contains(" action_index 3 "));
     assert_eq!(step.target, chunk.values[18..24]);
 }
 

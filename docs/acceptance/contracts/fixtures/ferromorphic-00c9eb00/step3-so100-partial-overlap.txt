@@ -1,0 +1,21 @@
+ferromorphic-step 3
+epoch 1 step 25 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 5 hold none
+epoch 1 step 26 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 6 hold none
+epoch 1 step 27 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 7 hold none
+epoch 1 step 28 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 8 hold none
+epoch 1 step 29 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 9 hold none
+epoch 1 step 30 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 10 hold none
+epoch 1 step 31 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 11 hold none
+epoch 1 step 32 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 12 hold none
+epoch 1 step 33 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 13 hold none
+epoch 1 step 34 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 14 hold none
+epoch 1 step 35 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 15 hold none
+epoch 1 step 36 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 16 hold none
+epoch 1 step 37 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 17 hold none
+epoch 1 step 38 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 18 hold none
+epoch 1 step 39 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 0 substep_index 19 hold none
+epoch 1 step 40 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 1 substep_index 0 hold none
+epoch 1 step 41 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 1 substep_index 1 hold none
+epoch 1 step 42 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 1 substep_index 2 hold none
+epoch 1 step 43 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 1 substep_index 3 hold none
+epoch 1 step 44 dt_bits 3f5b4e81b4e81b4f mode clocked binding_sha256 059c3dbdef173092edc42fd4cae97172d3d5b0e140a9ec2bf45d0fbef12f2fd8 chunk_index 0 action_index 1 substep_index 4 hold none

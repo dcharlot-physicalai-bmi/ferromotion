@@ -426,7 +426,10 @@ pub use smolvla_receiver::{
     PRE_UNPAD_WIDTH, PROPOSED_FERRIC_ENTRY, SELECT_ACTION_IS_NOT_THE_ENTRY, SMOLVLA_HUB_ID, STATE_WIDTH, TOKEN_MAX,
 };
 pub use smolvla_v3::{decode_action_chunk_v3, predict_action_chunk, ActionChunkV3, JointV3, V3Error};
-pub use binding_receiver::{check_stamp_line, BindingReceiver, Hold, ReceiverError, Substep};
+pub use binding_receiver::{
+    check_stamp_line, parse_stamp_stream, verify_stamp_stream, AcceptedBinding, BindingReceiver, Hold,
+    ReceiverError, StampLine, Substep, STEP_STAMP_HEADER,
+};
 pub use episode_v2::{
     steps_per_action, verify_chunk_binding, BindingState, ChunkBinding, ChunkFacts, EpisodeEnvelopeV2, EpisodeError,
     NsRational, CHUNK_BINDING_HEADER, EPISODE_ENVELOPE_V2_HEADER, EPISODE_ENVELOPE_V2_VERSION, MAX_ACTION_STEPS,
