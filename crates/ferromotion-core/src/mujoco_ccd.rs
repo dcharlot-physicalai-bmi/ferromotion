@@ -2224,6 +2224,7 @@ fn edge_normals(obj: &CcdObj, dim: usize, v: &[V3; 3], vi: &[i64; 3]) -> Vec<(V3
                 let sgn = if v1i != 0 { 1.0 } else { -1.0 };
                 let m = &obj.pose.mat;
                 let d = V3::new(sgn * m[(0, 2)], sgn * m[(1, 2)], sgn * m[(2, 2)]);
+                // The caller has already moved `v[0]` onto the rim on 4.0.0 when the margin is positive.
                 return vec![(d, add_scl3(&v[0], &d, 2.0 * obj.size[1]))];
             }
             Vec::new()
@@ -2235,6 +2236,17 @@ fn edge_normals(obj: &CcdObj, dim: usize, v: &[V3; 3], vi: &[i64; 3]) -> Vec<(V3
 // the 16-gon tables are MuJoCo's verbatim 15-digit constants (note the 547/548 last digits), which decide the
 // last-bit ties in the polygon pruning; the library constants would change the answer
 #[allow(clippy::approx_constant)]
+/// `4849b2dd` `cylinderEdgeNormals`: project the witness onto the cylinder side and put it on the rim.
+fn cylinder_rim_4_0(obj: &CcdObj, v: &V3, sgn: f64) -> V3 {
+    let m = &obj.pose.mat;
+    let diff = *v - obj.pose.pos;
+    let lx = (m[(0, 0)] * diff.x + m[(1, 0)] * diff.y) + m[(2, 0)] * diff.z;
+    let ly = (m[(0, 1)] * diff.x + m[(1, 1)] * diff.y) + m[(2, 1)] * diff.z;
+    let n2 = lx * lx + ly * ly;
+    let scl = if n2 >= MINVAL2 { obj.size[0] / n2.sqrt() } else { 0.0 };
+    local_to_global(m, &V3::new(scl * lx, scl * ly, -sgn * obj.size[1]), &obj.pose.pos)
+}
+
 /// `5491d70f` `cylinderEdge`: the cylinder side parallel to its axis, facing `normal`.
 fn cylinder_edge(obj: &CcdObj, normal: &V3) -> Option<[V3; 2]> {
     let axis = obj.pose.axis();
@@ -2400,6 +2412,10 @@ fn multicontact(pt: &Polytope, fi: usize, st: &mut CcdStatus, o1: &CcdObj, o2: &
                     e1 = vec![(axis, b)];
                     cap1 = Some(a);
                 } else {
+                    if o1.kind == GeomType::Cylinder && crate::fp_contract::oracle_4_0() && o1.margin > 0.0 && (nface1 == 1 || nface1 == 2) {
+                        let sgn = if v1i[0] != 0 { 1.0 } else { -1.0 };
+                        v1[0] = cylinder_rim_4_0(o1, &v1[0], sgn);
+                    }
                     e1 = edge_normals(o1, nface1, &v1, &v1i);
                 }
                 if let Some(r) = aligned_face_edge(&e1, &n2, &dir) {
@@ -2414,6 +2430,10 @@ fn multicontact(pt: &Polytope, fi: usize, st: &mut CcdStatus, o1: &CcdObj, o2: &
                     e2 = vec![(axis, b)];
                     cap2 = Some(a);
                 } else {
+                    if o2.kind == GeomType::Cylinder && crate::fp_contract::oracle_4_0() && o2.margin > 0.0 && (nface2 == 1 || nface2 == 2) {
+                        let sgn = if v2i[0] != 0 { 1.0 } else { -1.0 };
+                        v2[0] = cylinder_rim_4_0(o2, &v2[0], sgn);
+                    }
                     e2 = edge_normals(o2, nface2, &v2, &v2i);
                 }
                 if let Some(r) = aligned_face_edge(&e2, &n1, &dir_neg) {
