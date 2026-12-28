@@ -307,6 +307,25 @@ fn mul_mat_t_vec(mat: &[f64], vec: &[f64], nr: usize, nc: usize) -> Vec<f64> {
     res
 }
 
+/// `primalAddRowOuterSparse`: add `scl * row * row'` into the lower triangle of `H`.
+fn add_row_outer(h: &mut crate::mujoco_sparse::Rows, cols: &[usize], vals: &[f64], scl: f64) {
+    for (a, (&r, &va0)) in cols.iter().zip(vals).enumerate() {
+        let va = scl * va0;
+        if va == 0.0 {
+            continue;
+        }
+        let (hcols, hvals) = &mut h[r];
+        let mut k = 0usize;
+        for b in 0..=a {
+            let cb = cols[b];
+            while hcols[k] < cb {
+                k += 1;
+            }
+            hvals[k] += va * vals[b];
+        }
+    }
+}
+
 /// `mju_cholFactor` on the lower triangle of a dense `n×n`; returns the rank.
 pub(crate) fn chol_factor(mat: &mut [f64], n: usize, mindiag: f64) -> usize {
     let mut rank = n;
@@ -484,6 +503,8 @@ struct Ctx {
     jt: crate::mujoco_sparse::Rows,
     m_rows: crate::mujoco_sparse::Rows,
     chol: Option<crate::mujoco_sparse::Chol>,
+    /// sparse `H`, kept in step with the rank-one updates so a cost refactor can factor it
+    hrows: Option<crate::mujoco_sparse::Rows>,
     /// `5491d70f` `ndowndate`: sparse Hessian downdates since the last full factor.
     ndowndate: usize,
     /// the sparse cone factor `Lcone`, on `L`'s pattern
@@ -580,6 +601,7 @@ impl Ctx {
             let mut chol = self.chol.take().unwrap_or_else(|| crate::mujoco_sparse::Chol::symbolic(&h));
             chol.numeric(&h, MJ_MINVAL);
             self.chol = Some(chol);
+            self.hrows = Some(h);
             // `5491d70f` `FactorizeHessian` clears the downdate count with the new factor.
             self.ndowndate = 0;
             if self.ncone > 0 {
@@ -754,6 +776,50 @@ impl Ctx {
                 self.factorize();
                 return;
             }
+            // `5491d70f` refactors `L` from `H` when `Lflops > 4096` and `10*U_quad > 3*Lflops`.
+            // `U_quad` sums `pathcost` of the last column of each row whose quadratic state changed.
+            // `4849b2dd` uses the same test. `64156abe` keeps the rank-one updates.
+            let cost = self.chol.as_ref().map(|chol| {
+                let mut u_quad = 0u64;
+                for i in 0..self.nefc {
+                    let was = oldstate[i] == QUADRATIC;
+                    let now = self.state[i] == QUADRATIC;
+                    if was != now {
+                        if let Some(&last) = self.jrows[i].0.last() {
+                            u_quad += chol.pathcost[last];
+                        }
+                    }
+                }
+                (u_quad, chol.lflops)
+            });
+            if let Some((u_quad, lflops)) = cost {
+                if lflops > 4096 && 10 * u_quad > 3 * lflops {
+                    // Factor the incrementally updated `H`. `FactorizeHessian` is not called,
+                    // so `ndowndate` keeps this step's downdates.
+                    for i in 0..self.nefc {
+                        let plus = if oldstate[i] != QUADRATIC && self.state[i] == QUADRATIC {
+                            true
+                        } else if oldstate[i] == QUADRATIC && self.state[i] != QUADRATIC {
+                            self.ndowndate += 1;
+                            false
+                        } else {
+                            continue;
+                        };
+                        let scl = if plus { self.efc_d[i] } else { -self.efc_d[i] };
+                        let (cols, vals) = &self.jrows[i];
+                        if let Some(h) = self.hrows.as_mut() {
+                            add_row_outer(h, cols, vals, scl);
+                        }
+                    }
+                    if let (Some(chol), Some(h)) = (self.chol.as_mut(), self.hrows.as_ref()) {
+                        chol.numeric(h, MJ_MINVAL);
+                    }
+                    if self.ncone > 0 {
+                        self.hessian_cone();
+                    }
+                    return;
+                }
+            }
         }
         for i in 0..self.nefc {
             let plus = if oldstate[i] != QUADRATIC && self.state[i] == QUADRATIC {
@@ -770,6 +836,12 @@ impl Ctx {
             let rank = if self.sparse {
                 let (cols, vals) = &self.jrows[i];
                 let upd: Vec<f64> = vals.iter().map(|x| x * sq).collect();
+                if crate::fp_contract::oracle_4_0_schedules() {
+                    let scl = if plus { self.efc_d[i] } else { -self.efc_d[i] };
+                    if let Some(h) = self.hrows.as_mut() {
+                        add_row_outer(h, cols, vals, scl);
+                    }
+                }
                 self.chol.as_mut().map_or(nv, |c| c.update(&upd, cols, plus))
             } else {
                 let mut upd: Vec<f64> = self.j[i * nv..(i + 1) * nv].iter().map(|x| x * sq).collect();
@@ -1529,6 +1601,7 @@ impl SmoothModel {
                 jt,
                 m_rows,
                 chol: None,
+                hrows: None,
                 ndowndate: 0,
                 chol_cone: None,
                 cost: 0.0,

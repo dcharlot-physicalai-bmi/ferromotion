@@ -983,7 +983,16 @@ impl SmoothModel {
                     } else {
                         for j in 0..con.dim - 1 {
                             let fri = con.friction[j];
-                            let v = (fri * fri).mul_add(if j < 2 { tran } else { rot }, tran);
+                            let axis = if j < 2 { tran } else { rot };
+                            // `5491d70f` `mj_diagApprox` (`0x9a131`) squares friction, multiplies
+                            // the inverse weight, then adds the translational weight. `4849b2dd`
+                            // is the same pair. `64156abe` does the same; the 3.13 path keeps the
+                            // fused add its receipt was measured with.
+                            let v = if crate::fp_contract::oracle_4_0_schedules() {
+                                ((fri * fri) * axis) + tran
+                            } else {
+                                (fri * fri).mul_add(axis, tran)
+                            };
                             e.diag_a[i + 2 * j] = v;
                             e.diag_a[i + 2 * j + 1] = v;
                         }

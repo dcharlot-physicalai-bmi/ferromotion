@@ -970,7 +970,14 @@ impl SmoothModel {
             let (length, [lower, upper]) = (ten_length[i], t.lengthspring);
             let x = if length > upper { length - upper } else if length < lower { length - lower } else { 0.0 };
             let frc_spring = -x * t.stiffness;
-            let frc_damper = -ten_velocity[i] * t.damping;
+            // `5491d70f` `mj_tendonSpringDamper` (`0xac440`) leaves `frc_damper` at the `+0`
+            // stored at `0xac2cb` when damping and the polynomial are zero. `4849b2dd` does the
+            // same. `64156abe` still multiplies `-v * damping`, which is `-0` at zero velocity.
+            let frc_damper = if crate::fp_contract::oracle_4_0_schedules() && t.damping == 0.0 {
+                0.0
+            } else {
+                -ten_velocity[i] * t.damping
+            };
             if frc_spring != 0.0 || frc_damper != 0.0 {
                 // `5491d70f` and `4849b2dd` `mj_springdamper` (`mulsd` then `addsd` of the
                 // accumulator into the product). `64156abe` is the same instruction pair;
