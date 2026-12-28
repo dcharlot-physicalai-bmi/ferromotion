@@ -1,11 +1,11 @@
 {
   "mujoco-4.0.1-x86_64-contract-off": {
-    "receipt": "docs/acceptance/receipts/10fbc1d4f6385a8c84190ba33c7ff274c93928a5.md",
-    "sha256": "241d3405c3f0ce84938f08b2fde954fb1e1fc9671261c1374162c9eb5ac5193c"
+    "receipt": "docs/acceptance/receipts/44630c036a31258a97d548f40ddf440178186bab.md",
+    "sha256": "a26c1b50cc1ebfc0e69d31dc7e7a80e4c2e79e8203ca1cfc9d6257d2cd52a2f1"
   },
   "mujoco-4.0.0-x86_64-contract-off": {
-    "receipt": "docs/acceptance/receipts/10fbc1d4f6385a8c84190ba33c7ff274c93928a5-4.0.0.md",
-    "sha256": "4885db1e72364e42d16e2c88023ed45112cde2a68707268557b8bfe424ffb710"
+    "receipt": "docs/acceptance/receipts/44630c036a31258a97d548f40ddf440178186bab-4.0.0.md",
+    "sha256": "66c571629317b24275d2e314f89143f13a48123d84695a3c0fd8f894452eb228"
   },
   "mujoco-3.13.0-x86_64-contract-off": {
     "receipt": "docs/acceptance/receipts/2aeb3611c9f3edca1961eb25ee374df56229d799.supersedes-c590d3a2.md",
